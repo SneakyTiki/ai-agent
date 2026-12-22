@@ -7,6 +7,11 @@ import argparse #https://docs.python.org/3/library/argparse.html
 #The import line below has no impact on code function, and simply prevents the linter from complaining about 'messages = list_of_messages' because it makes the wrong assumption about... something about dictionaries being mutable, rather than what the OpenAI SDK is doing which is "The OpenAI SDK defines ChatCompletionMessageParam not as a generic dictionary, but as a union of specific typed dictionaries (TypedDict), such as ChatCompletionUserMessageParam."
 from openai.types.chat import ChatCompletionMessageParam
 
+from prompts import system_prompt
+from call_function import available_functions
+
+import json
+
 #Get the OpenRouter API key from the environment variables.
 #They don't live here and the enviornment variables are not maintained by git to prevent exposing the API key (essentially the password/authentication)
 load_dotenv()
@@ -42,6 +47,7 @@ args = parser.parse_args()
 human_input = args.user_prompt
 
 list_of_messages: list[ChatCompletionMessageParam] = [
+    {"role": "system", "content": system_prompt},
     {"role": "user", "content": human_input}
 ]
 
@@ -49,13 +55,24 @@ list_of_messages: list[ChatCompletionMessageParam] = [
 #https://developers.openai.com/api/reference/python/resources/chat/subresources/completions/methods/create
 response = client.chat.completions.create(
     model = "openrouter/free",
-    messages = list_of_messages
+    messages = list_of_messages,
+    tools = available_functions,
 )
 
 if response.usage is None:
     raise RuntimeError("response.usage is None. that would likely indicate a failed API request. API response missing usage data.")
 
-robot_response = response.choices[0].message.content
+message = response.choices[0].message
+if message.tool_calls == None:
+    robot_response = response.choices[0].message.content
+else:
+    for tool_call in message.tool_calls:
+        if tool_call.type == "function": #this line stops the linter bitching about tool_call.function for whatever reason
+            function_args = json.loads(tool_call.function.arguments or "{}")
+            print(f"Calling function: {tool_call.function.name}({function_args})")
+    robot_response = response.choices[0].message.content #temporary for CH3 L2
+
+
 input_tokens = response.usage.prompt_tokens
 output_tokens = response.usage.completion_tokens
 chosen_model = response.model

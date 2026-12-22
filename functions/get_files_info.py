@@ -64,3 +64,25 @@ def get_files_info(working_directory: str, directory: str = ".") -> str:
         return format_result(directory, info_list)
     except Exception as e:
             return f'Error: Itemizing the directory items failed - "{e}"'
+
+#The OpenAI SDK uses a standard JSON format to describe a function (a "tool") for the LLM:
+#a dictionary with "type": "function" and a nested "function" object describing the name, description, and parameters.
+#The parameters follow the JSON Schema format. We'll build one of these "schemas" for each of our functions.
+#Again, this basically just tells the LLM how the function should be called. I'll give you my code for the first function, get_files_info, as an example:
+
+schema_get_files_info: dict[str,str | dict] = {
+    "type": "function",
+    "function": {
+        "name": "get_files_info",
+        "description": "Lists files in a specified directory relative to the working directory, providing file size and directory status",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "directory": {
+                    "type": "string",
+                    "description": "Directory path to list files from, relative to the working directory (default is the working directory itself)",
+                },
+            },
+        },
+    },
+}
